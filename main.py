@@ -9,8 +9,8 @@ from dotenv import load_dotenv
 load_dotenv() # load env vars
 
 client = DataCommonsClient(api_key=os.environ.get("API_KEY", False))
-search_vars = ["Count_Person_Male", "Count_Person"]
-geoids = ["geoId/32", "geoId/06"]
+search_vars = []
+geoids = "all"
 df = DataFrame()
 
 def main(): 
@@ -53,6 +53,10 @@ def search():
             variable_dcids=search_vars, 
             entity_dcids=geoids
             )
+
+    df = df.sort_values(by='date', ascending=False)
+    df.drop_duplicates(subset=['date', 'entity', 'variable'], inplace=True)
+
     print(df.head())
     input("Pres Enter to continue: ")
 
@@ -75,6 +79,7 @@ def display():
         facet = "entity_name"
 
     fig = px.histogram(df, x=x, y=y, labels={x: x, y: y}, facet_col=facet)
+    fig.update_yaxes(matches=None)
 
     try:fig.show()
     except Exception as e: print("Error: " + str(e))
