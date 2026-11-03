@@ -15,7 +15,7 @@ Count_Person_Male
 
 client = DataCommonsClient(api_key=os.environ.get("API_KEY", False))
 search_vars = ["Count_Person_Male", "Count_Person"]
-geoids = "all"
+geoids = ["geoId/32", "geoId/06"]
 df = DataFrame()
 
 def main(): 
@@ -44,23 +44,42 @@ def exit():
 
 def search():
     global df
-    df = client.observations_dataframe(
-        date="latest", 
-        variable_dcids=search_vars, 
-        entity_dcids=geoids,
-        entity_type = "State",
-        parent_entity="country/USA",
-        )
+    if geoids == "all":
+        df = client.observations_dataframe(
+            date="latest", 
+            variable_dcids=search_vars, 
+            entity_dcids=geoids,
+            entity_type = "State",
+            parent_entity="country/USA",
+            )
+    else:
+        df = client.observations_dataframe(
+            date="latest", 
+            variable_dcids=search_vars, 
+            entity_dcids=geoids
+            )
     print(df.head())
     input("Pres Enter to continue: ")
 
 def display():
     print(df.head())
-    print("\nDefaults x to \"entity_name\" and y to \"value\"")
-    x = input("X-Axis: ") or "entity_name"
-    y = input("Y-Axis: ") or "value"
 
-    fig = px.histogram(df, x=x, y=y, labels={x: x, y: y}, facet_col="variable")
+    print("\nEnter \"all\" anytime to use the preset plot template that facets variables. By default, facets individual states")
+    x = input("X-Axis: ")
+    y = input("Y-Axis: ")
+    facet = input("Facet: ")
+
+    # facet for variables preest
+    if x == "all" or y == "all" or facet == "all": 
+        x = "entity_name"
+        y = "value"
+        facet = "variable"
+    else: # preset for individual states
+        x = "variable"
+        y = "value"
+        facet = "entity_name"
+
+    fig = px.histogram(df, x=x, y=y, labels={x: x, y: y}, facet_col=facet)
 
     try:fig.show()
     except Exception as e: print("Error: " + str(e))
@@ -73,12 +92,13 @@ def cols():
     res = ""
     while (res != "exit"): 
         print("\nEnter \"all\" to select all available OR \"clear\" to clear all selections")
-        res = input("\"exit\" to exit loop\nEnter a column name: ")
+        res = input("\"exit\" to exit loop\nEnter a column name: ").strip()
 
         match res:
             case "all": search_vars = []
             case "clear": search_vars.clear()
             case "exit": break
+            case "": continue
             case _: search_vars.append(res)
 
     print("\nCurrently searching for: ")
@@ -90,14 +110,15 @@ def ids():
     res = ""
     while (res != "exit"): 
         print("\nEnter \"all\" to select all available OR \"clear\" to clear all selections")
-        res = input("\"exit\" to exit loop\nEnter a geoid: ")
+        res = input("\"exit\" to exit loop\nEnter a geoid: ").strip()
 
         match res:
             case "all": geoids = "all"
             case "clear": geoids.clear()
             case "exit": break
+            case "": continue
             case _: 
-                if isinstance(ids, list) == False: geoids = [] # change to list if currenlty a string ("all")
+                if isinstance(geoids, list) == False: geoids = [] # change to list if currenlty a string ("all")
                 geoids.append(res)
 
     print("\nCurrently searching for: ")
