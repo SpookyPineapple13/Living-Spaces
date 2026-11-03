@@ -6,12 +6,7 @@ import plotly.express as px
 
 import os
 from dotenv import load_dotenv
-load_dotenv()
-
-"""
-geoId/32
-Count_Person_Male
-"""
+load_dotenv() # load env vars
 
 client = DataCommonsClient(api_key=os.environ.get("API_KEY", False))
 search_vars = ["Count_Person_Male", "Count_Person"]
@@ -105,6 +100,7 @@ def cols():
     for var in search_vars: print(var)
     input("Press Enter to continue: ")
 
+# NOTE: Add invalid goeid checking later
 def ids():
     global geoids
     res = ""
