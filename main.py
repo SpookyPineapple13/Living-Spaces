@@ -91,7 +91,7 @@ def cols():
     global search_vars
     res = ""
     while (res != "exit"): 
-        print("\nEnter \"all\" to select all available OR \"clear\" to clear all selections")
+        print("\nEnter \"clear\" to clear all selections")
         res = input("\"exit\" to exit loop\nEnter a column name: ").strip()
 
         match res:
