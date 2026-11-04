@@ -40,21 +40,25 @@ def exit():
 
 def search():
     global df
-    if geoids == "all":
-        df = client.observations_dataframe(
-            date="2025", 
-            variable_dcids=search_vars, 
-            entity_dcids=geoids,
-            entity_type = "State",
-            parent_entity="country/USA",
+    try:
+        if geoids == "all":
+            df = client.observations_dataframe(
+                date="2025", 
+                variable_dcids=search_vars, 
+                entity_dcids=geoids,
+                entity_type = "State",
+                parent_entity="country/USA",
             )
-    else:
-        df = client.observations_dataframe(
-            date="latest", 
-            variable_dcids=search_vars, 
-            entity_dcids=geoids
+        else:
+            df = client.observations_dataframe(
+                date="latest", 
+                variable_dcids=search_vars, 
+                entity_dcids=geoids
             )
+    except Exception as e:
+        input("\nCould not grab data: " + str(e))
 
+    if df.empty: input("Could not retrieve the data: empty dataframe "); return
     df = df.sort_values(by='date', ascending=False)
     df = df.drop_duplicates(subset=['date', 'entity', 'variable'])
     df = df.sort_values(by="entity")
