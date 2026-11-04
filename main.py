@@ -5,6 +5,7 @@ from pandas import DataFrame
 import plotly.express as px
 
 import os
+import datetime
 from dotenv import load_dotenv
 load_dotenv() # load env vars
 
@@ -41,7 +42,7 @@ def search():
     global df
     if geoids == "all":
         df = client.observations_dataframe(
-            date="latest", 
+            date="2025", 
             variable_dcids=search_vars, 
             entity_dcids=geoids,
             entity_type = "State",
@@ -55,7 +56,8 @@ def search():
             )
 
     df = df.sort_values(by='date', ascending=False)
-    df.drop_duplicates(subset=['date', 'entity', 'variable'], inplace=True)
+    df = df.drop_duplicates(subset=['date', 'entity', 'variable'])
+    df = df.sort_values(by="entity")
 
     print(df.head())
     input("Pres Enter to continue: ")
@@ -78,7 +80,7 @@ def display():
         y = "value"
         facet = "entity_name"
 
-    fig = px.histogram(df, x=x, y=y, labels={x: x, y: y}, facet_col=facet)
+    fig = px.histogram(df, x=x, y=y, labels={x: x, y: y}, hover_data="date", facet_col=facet)
     fig.update_yaxes(matches=None)
 
     try:fig.show()
