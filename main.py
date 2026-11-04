@@ -43,7 +43,7 @@ def search():
     try:
         if geoids == "all":
             df = client.observations_dataframe(
-                date="2025", 
+                date="latest", 
                 variable_dcids=search_vars, 
                 entity_dcids=geoids,
                 entity_type = "State",
@@ -60,7 +60,7 @@ def search():
 
     if df.empty: input("Could not retrieve the data: empty dataframe "); return
     df = df.sort_values(by='date', ascending=False)
-    df = df.drop_duplicates(subset=['date', 'entity', 'variable'])
+    df = df.drop_duplicates(subset=['entity'])
     df = df.sort_values(by="entity")
 
     input("Pres Enter to continue: ")
