@@ -63,7 +63,6 @@ def search():
     df = df.drop_duplicates(subset=['date', 'entity', 'variable'])
     df = df.sort_values(by="entity")
 
-    print(df.head())
     input("Pres Enter to continue: ")
 
 def display():
