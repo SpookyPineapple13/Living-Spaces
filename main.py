@@ -1,134 +1,170 @@
-from datacommons_client import DataCommonsClient
-
-import pandas as pd
-from pandas import DataFrame
-import plotly.express as px
-
 import os
 import datetime
 from dotenv import load_dotenv
-load_dotenv() # load env vars
+import pandas as pd
+from pandas import DataFrame
+import plotly.express as px
+from datacommons_client import DataCommonsClient
 
-client = DataCommonsClient(api_key=os.environ.get("API_KEY", False))
-search_vars = []
-geoids = "all"
-df = DataFrame()
+load_dotenv()
 
-def main(): 
-    options = """
-0. exit
-1. search data
-2. display data
-3. set search column(s)
-4. set geoid(s)
+class DataCommonsCLI:
+    def __init__(self):
+        self.client = DataCommonsClient(api_key=os.environ.get("API_KEY", False))
+        self.search_vars = []
+        self.geoids = "all"
+        self.df = DataFrame()
+
+    def run(self):
+        options = """
+--- MENU ---
+0. Exit
+1. Search data
+2. Display data
+3. Set search variable(s)
+4. Set geoid(s)
 """
+        res = ""
+        while res != "0":
+            print(options)
+            res = input("Select: ").strip()
 
-    res = ""
-    while (res != "0"):
-        print(options)
-        res = input("Select: ")
+            match res:
+                case "0":
+                    print("\nTerminating...")
+                    break
+                case "1": self.search()
+                case "2": self.display()
+                case "3": self.cols()
+                case "4": self.ids()
 
-        match res:
-            case "0": exit()
-            case "1": search()
-            case "2": display()
-            case "3": cols()
-            case "4": ids()
-        
-def exit():
-    print("\nTerminating")
+    def search(self):
+        if not self.search_vars:
+            input("\nNo variables selected! Please set search variables first. Press Enter to continue: ")
+            return
 
-def search():
-    global df
-    try:
-        if geoids == "all":
-            df = client.observations_dataframe(
-                date="latest", 
-                variable_dcids=search_vars, 
-                entity_dcids=geoids,
-                entity_type = "State",
-                parent_entity="country/USA",
-            )
+        print("\nFetching data from DataCommons...")
+        try:
+            if self.geoids == "all":
+                self.df = self.client.observations_dataframe(
+                    date="latest", 
+                    variable_dcids=self.search_vars, 
+                    entity_dcids=self.geoids,
+                    entity_type="State",
+                    parent_entity="country/USA",
+                )
+            else:
+                self.df = self.client.observations_dataframe(
+                    date="latest", 
+                    variable_dcids=self.search_vars, 
+                    entity_dcids=self.geoids
+                )
+        except Exception as e:
+            input(f"\nCould not grab data: {e}\nPress Enter to continue: ")
+            return
+
+        if self.df is None or self.df.empty:
+            input("\nCould not retrieve the data: empty dataframe. Press Enter to continue: ")
+            return
+
+        self.df = self.df.sort_values(by='date', ascending=False)
+        self.df = self.df.drop_duplicates(subset=['entity', 'variable'])
+        self.df = self.df.sort_values(by="entity")
+
+        input("\nData retrieved successfully! Press Enter to continue: ")
+
+    def display(self):
+        if self.df.empty:
+            input("\nDataFrame is empty. Run a search (Option 1) first. Press Enter to continue: ")
+            return
+
+        print("\n", self.df.head())
+
+        print('\nEnter "all" anytime to use the preset plot template that facets variables. By default, facets individual states.')
+        x = input("X-Axis: ").strip()
+        y = input("Y-Axis: ").strip()
+        facet = input("Facet: ").strip()
+        scale = input("Independent y-axis scale per subplot? ('y' if wanted): ").strip().lower()
+
+        # Preset logic
+        if x == "all" or y == "all" or facet == "all":
+            x, y, facet = "entity_name", "value", "variable"
         else:
-            df = client.observations_dataframe(
-                date="latest", 
-                variable_dcids=search_vars, 
-                entity_dcids=geoids
-            )
-    except Exception as e:
-        input("\nCould not grab data: " + str(e))
+            x, y, facet = "variable", "value", "entity_name"
 
-    if df.empty: input("Could not retrieve the data: empty dataframe "); return
-    df = df.sort_values(by='date', ascending=False)
-    df = df.drop_duplicates(subset=['entity'])
-    df = df.sort_values(by="entity")
+        fig = px.histogram(self.df, x=x, y=y, labels={x: x, y: y}, hover_data=["date"], facet_col=facet)
+        
+        if scale == 'y':
+            fig.update_yaxes(matches=None)
 
-    input("Pres Enter to continue: ")
+        try:
+            fig.show()
+        except Exception as e:
+            print("Error displaying figure:", str(e))
 
-def display():
-    print(df.head())
+        input("Press Enter to continue: ")
 
-    print("\nEnter \"all\" anytime to use the preset plot template that facets variables. By default, facets individual states")
-    x = input("X-Axis: ")
-    y = input("Y-Axis: ")
-    facet = input("Facet: ")
+    def cols(self):
+        while True:
+            self._print_current_vars()
+            print('\nCommands: "<variable_dcid>" to add | "remove <variable_dcid>" to remove | "clear" | "exit"')
+            res = input("Enter command: ").strip()
 
-    # facet for variables preest
-    if x == "all" or y == "all" or facet == "all": 
-        x = "entity_name"
-        y = "value"
-        facet = "variable"
-    else: # preset for individual states
-        x = "variable"
-        y = "value"
-        facet = "entity_name"
+            if res.lower() == "exit": break
+            elif res.lower() == "clear": self.search_vars.clear()
 
-    fig = px.histogram(df, x=x, y=y, labels={x: x, y: y}, hover_data="date", facet_col=facet)
-    fig.update_yaxes(matches=None)
+            elif res.lower().startswith("remove "):
+                var_to_remove = res[7:].strip()
+                if var_to_remove in self.search_vars: self.search_vars.remove(var_to_remove)
+                else: print(f"'{var_to_remove}' not found in search variables.")
+            
+            elif res == "":
+                continue
+            else:
+                if res not in self.search_vars:
+                    self.search_vars.append(res)
 
-    try:fig.show()
-    except Exception as e: print("Error: " + str(e))
+        input("\nPress Enter to continue: ")
 
-    input("Pres Enter to continue: ")
+    def ids(self):
+        while True:
+            self._print_current_geoids()
+            print('\nCommands: "<geoid>" to add | "remove <geoid>" to remove | "all" | "clear" | "exit"')
+            res = input("Enter command: ").strip()
 
-# NOTE: Add invalid column checking later
-def cols():
-    global search_vars
-    res = ""
-    while (res != "exit"): 
-        print("\nEnter \"clear\" to clear all selections")
-        res = input("\"exit\" to exit loop\nEnter a column name: ").strip()
+            if res.lower() == "exit": break
+            elif res.lower() == "all": self.geoids = "all"
+            elif res.lower() == "clear": self.geoids = []
+            elif res.lower().startswith("remove "):
+                id_to_remove = res[7:].strip()
+                if isinstance(self.geoids, list):
+                    if id_to_remove in self.geoids: self.geoids.remove(id_to_remove)
+                    else: print(f"'{id_to_remove}' not found in geoids list.")
+                else: print("Cannot remove items while geoids is set to 'all'. Select 'clear' or specify specific IDs first.")
+            
+            elif res == "": continue
+            else:
+                if not isinstance(self.geoids, list): self.geoids = []
+                if res not in self.geoids: self.geoids.append(res)
 
-        match res:
-            case "all": search_vars = []
-            case "clear": search_vars.clear()
-            case "exit": break
-            case "": continue
-            case _: search_vars.append(res)
+        input("\nPress Enter to continue: ")
 
-    print("\nCurrently searching for: ")
-    for var in search_vars: print(var)
-    input("Press Enter to continue: ")
+    def _print_current_vars(self):
+        print("\n--- Currently Searching Variables ---")
+        if not self.search_vars: print("(None)")
+        else:
+            for var in self.search_vars: print(f"- {var}")
 
-# NOTE: Add invalid goeid checking later
-def ids():
-    global geoids
-    res = ""
-    while (res != "exit"): 
-        print("\nEnter \"all\" to select all available OR \"clear\" to clear all selections")
-        res = input("\"exit\" to exit loop\nEnter a geoid: ").strip()
+    def _print_current_geoids(self):
+        print("\n--- Currently Searching Geoids ---")
+        if self.geoids == "all": print("all (All US States)")
+        elif not self.geoids: print("(None)")
+        
+        else:
+            for id_val in self.geoids:
+                print(f"- {id_val}")
 
-        match res:
-            case "all": geoids = "all"
-            case "clear": geoids.clear()
-            case "exit": break
-            case "": continue
-            case _: 
-                if isinstance(geoids, list) == False: geoids = [] # change to list if currenlty a string ("all")
-                geoids.append(res)
 
-    print("\nCurrently searching for: ")
-    for id in geoids: print(id)
-    input("Press Enter to continue: ")
-
-main()
+if __name__ == "__main__":
+    app = DataCommonsCLI()
+    app.run()
