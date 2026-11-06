@@ -14,6 +14,7 @@ class DataCommonsCLI:
         self.search_vars = []
         self.geoids = "all"
         self.df = DataFrame()
+        self.min = 0; self.max = 0;
 
     def run(self):
         options = """
@@ -23,6 +24,7 @@ class DataCommonsCLI:
 2. Display data
 3. Set search variable(s)
 4. Set geoid(s)
+5. Normalize data 
 """
         res = ""
         while res != "0":
@@ -37,6 +39,7 @@ class DataCommonsCLI:
                 case "2": self.display()
                 case "3": self.cols()
                 case "4": self.ids()
+                case "5": self.normalize_columns()
 
     def search(self):
         if not self.search_vars:
@@ -69,7 +72,7 @@ class DataCommonsCLI:
 
         self.df = self.df.sort_values(by='date', ascending=False)
         self.df = self.df.drop_duplicates(subset=['entity', 'variable'])
-        self.df = self.df.sort_values(by="entity")
+        self.df = self.df.sort_values(by="entity", ignore_index=True)
 
         input("\nData retrieved successfully! Press Enter to continue: ")
 
@@ -125,6 +128,22 @@ class DataCommonsCLI:
                     self.search_vars.append(res)
 
         input("\nPress Enter to continue: ")
+
+    def normalize_columns(self, res = ""):
+        self._print_current_vars()
+        if not res: res = input("Enter the name of the column you'd like to normalize by: ")
+        self.set_bounds(res)
+        print(self.min); print(self.max)
+
+    def set_bounds(self, search):
+        min = 0; max = 1;
+        for row in self.df.itertuples():
+            if row.variable == search:
+                if row.value > max or not max: max = row.value
+                elif row.value < min or not min: min = row.value
+
+        self.min = min
+        self.max = max
 
     def ids(self):
         while True:
