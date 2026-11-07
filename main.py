@@ -1,4 +1,5 @@
 import os
+import sys
 import datetime
 from dotenv import load_dotenv
 import pandas as pd
@@ -24,6 +25,7 @@ class DataCommonsCLI:
 2. Display data
 3. Set search variable(s)
 4. Set geoid(s)
+5. Copy data
 """
         res = ""
         while res != "0":
@@ -38,6 +40,10 @@ class DataCommonsCLI:
                 case "2": self.display()
                 case "3": self.cols()
                 case "4": self.ids()
+                case "5": 
+                    print(self.df.to_string())
+                    self.df.to_csv("output.csv", index=False)
+                    input("\nEnter to continue:")
 
     def search(self):
         if not self.search_vars:
@@ -131,8 +137,19 @@ class DataCommonsCLI:
     def normalize_columns(self, res = ""):
         if (len(self.search_vars) > 1):
             self._print_current_vars()
-            if not res: res = input("Enter the name of the column you'd like to normalize by: ")
+            print("Enter 'ind' to normalize individual variable or the name of the variable you'd like to normalize by.")
+            if not res: res = input("Input: ")
         else: res = self.search_vars[0]
+
+        if res == "ind":
+            for var in self.search_vars:
+                self.set_bounds(var)
+                for row in self.df.itertuples():
+                    if row.variable == var: 
+                        norm = ((row.value - self.min) / (self.max - self.min)) * 100
+                        self.df.loc[row.Index, "normal"] = norm
+            return
+
         self.set_bounds(res)
 
         self.df['normal'] = ((self.df['value'] - self.min) / (self.max - self.min)) * 100
