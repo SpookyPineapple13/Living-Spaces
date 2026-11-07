@@ -24,7 +24,6 @@ class DataCommonsCLI:
 2. Display data
 3. Set search variable(s)
 4. Set geoid(s)
-5. Normalize data 
 """
         res = ""
         while res != "0":
@@ -39,7 +38,6 @@ class DataCommonsCLI:
                 case "2": self.display()
                 case "3": self.cols()
                 case "4": self.ids()
-                case "5": self.normalize_columns()
 
     def search(self):
         if not self.search_vars:
@@ -73,6 +71,7 @@ class DataCommonsCLI:
         self.df = self.df.sort_values(by='date', ascending=False)
         self.df = self.df.drop_duplicates(subset=['entity', 'variable'])
         self.df = self.df.sort_values(by="entity", ignore_index=True)
+        self.normalize_columns()
 
         input("\nData retrieved successfully! Press Enter to continue: ")
 
@@ -81,31 +80,33 @@ class DataCommonsCLI:
             input("\nDataFrame is empty. Run a search (Option 1) first. Press Enter to continue: ")
             return
 
-        print("\n", self.df.head())
-
-        print('\nEnter "all" anytime to use the preset plot template that facets variables. By default, facets individual states.')
-        x = input("X-Axis: ").strip()
-        y = input("Y-Axis: ").strip()
-        facet = input("Facet: ").strip()
-        scale = input("Independent y-axis scale per subplot? ('y' if wanted): ").strip().lower()
+        x, y, facet = "entity_name", "value", "variable"
+        print("""
+1. By Variable
+2. By state
+""")
+        res = input("\nHow would you like to display the data: ")
 
         # Preset logic
-        if x == "all" or y == "all" or facet == "all":
-            x, y, facet = "entity_name", "value", "variable"
-        else:
+        if res == "2": # by state
             x, y, facet = "variable", "value", "entity_name"
+        elif res == "1": # by var
+            x, y, facet = "entity_name", "value", "variable"
 
-        fig = px.histogram(self.df, x=x, y=y, labels={x: x, y: y}, hover_data=["date"], facet_col=facet)
-        
-        if scale == 'y':
-            fig.update_yaxes(matches=None)
+        res = input("\nY-Axis Normalized('Enter' if not): ") or ""
+        if res: y = "normal"
+
+        fig = px.bar(self.df, 
+                        x=x, y=y, 
+                        labels={x : x, y: y}, 
+                        hover_name="entity_name",
+                        hover_data=["normal", "value", "date"], 
+                        facet_col=facet)
 
         try:
             fig.show()
         except Exception as e:
-            print("Error displaying figure:", str(e))
-
-        input("Press Enter to continue: ")
+            input("Error displaying figure:", str(e))
 
     def cols(self):
         while True:
@@ -127,16 +128,14 @@ class DataCommonsCLI:
                 if res not in self.search_vars:
                     self.search_vars.append(res)
 
-        input("\nPress Enter to continue: ")
-
     def normalize_columns(self, res = ""):
-        self._print_current_vars()
-
-        if not res: res = input("Enter the name of the column you'd like to normalize by: ")
+        if (len(self.search_vars) > 1):
+            self._print_current_vars()
+            if not res: res = input("Enter the name of the column you'd like to normalize by: ")
+        else: res = self.search_vars[0]
         self.set_bounds(res)
 
         self.df['normal'] = ((self.df['value'] - self.min) / (self.max - self.min)) * 100
-        print(self.df['normal'])
 
     def set_bounds(self, search):
         min = 0; max = 1;
@@ -168,8 +167,6 @@ class DataCommonsCLI:
             else:
                 if not isinstance(self.geoids, list): self.geoids = []
                 if res not in self.geoids: self.geoids.append(res)
-
-        input("\nPress Enter to continue: ")
 
     def _print_current_vars(self):
         print("\n--- Currently Searching Variables ---")
