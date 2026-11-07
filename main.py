@@ -131,9 +131,12 @@ class DataCommonsCLI:
 
     def normalize_columns(self, res = ""):
         self._print_current_vars()
+
         if not res: res = input("Enter the name of the column you'd like to normalize by: ")
         self.set_bounds(res)
-        print(self.min); print(self.max)
+
+        self.df['normal'] = ((self.df['value'] - self.min) / (self.max - self.min)) * 100
+        print(self.df['normal'])
 
     def set_bounds(self, search):
         min = 0; max = 1;
