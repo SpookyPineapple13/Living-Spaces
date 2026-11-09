@@ -26,6 +26,7 @@ class DataCommonsCLI:
 3. Set search variable(s)
 4. Set geoid(s)
 5. Copy data
+6. Percentize data
 """
         res = ""
         while res != "0":
@@ -44,6 +45,7 @@ class DataCommonsCLI:
                     print(self.df.to_string())
                     self.df.to_csv("output.csv", index=False)
                     input("\nEnter to continue:")
+                case "6": self.percentize()
 
     def search(self):
         if not self.search_vars:
@@ -89,18 +91,17 @@ class DataCommonsCLI:
         x, y, facet = "entity_name", "value", "variable"
         print("""
 1. By Variable
-2. By state
-""")
-        res = input("\nHow would you like to display the data: ")
+2. By state""")
+        res = input("How would you like to display the data: ")
 
         # Preset logic
         if res == "2": # by state
-            x, y, facet = "variable", "value", "entity_name"
+            x, y, facet = "variable_name", "normal", "entity_name"
         elif res == "1": # by var
-            x, y, facet = "entity_name", "value", "variable"
+            x, y, facet = "entity_name", "normal", "variable_name"
 
-        res = input("\nY-Axis Normalized('Enter' if not): ") or ""
-        if res: y = "normal"
+        res = input("Y-Axis Normalized('value' for by value): ") or "normal"
+        if res != "normal": y = "value"
 
         fig = px.bar(self.df, 
                         x=x, y=y, 
@@ -134,25 +135,13 @@ class DataCommonsCLI:
                 if res not in self.search_vars:
                     self.search_vars.append(res)
 
-    def normalize_columns(self, res = ""):
-        if (len(self.search_vars) > 1):
-            self._print_current_vars()
-            print("Enter 'ind' to normalize individual variable or the name of the variable you'd like to normalize by.")
-            if not res: res = input("Input: ")
-        else: res = self.search_vars[0]
-
-        if res == "ind":
-            for var in self.search_vars:
-                self.set_bounds(var)
-                for row in self.df.itertuples():
-                    if row.variable == var: 
-                        norm = ((row.value - self.min) / (self.max - self.min)) * 100
-                        self.df.loc[row.Index, "normal"] = norm
-            return
-
-        self.set_bounds(res)
-
-        self.df['normal'] = ((self.df['value'] - self.min) / (self.max - self.min)) * 100
+    def normalize_columns(self):
+        for var in self.search_vars:
+            self.set_bounds(var)
+            for row in self.df.itertuples():
+                if row.variable == var: 
+                    norm = ((row.value - self.min) / (self.max - self.min)) * 100
+                    self.df.loc[row.Index, "normal"] = norm
 
     def set_bounds(self, search):
         min = 0; max = 1;
@@ -184,6 +173,19 @@ class DataCommonsCLI:
             else:
                 if not isinstance(self.geoids, list): self.geoids = []
                 if res not in self.geoids: self.geoids.append(res)
+
+    def percentize(self):
+        self._print_current_vars()
+        by = input("\nEnter a variable to percentize by: ") or None
+        self.set_bounds(by)
+
+        if by:
+            for row in self.df.itertuples():
+                self.df.loc[row.Index, "variable_name"] = "Percent" + row.variable_name
+                self.df.loc[row.Index, "value"] = (row.value / self.max) * 100
+        else: input(f"Could not find variable {by}: ")
+
+        print(self.df.head())
 
     def _print_current_vars(self):
         print("\n--- Currently Searching Variables ---")
