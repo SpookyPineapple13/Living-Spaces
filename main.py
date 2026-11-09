@@ -23,11 +23,14 @@ class DataCommonsCLI:
 0. Exit
 1. Search data
 2. Display data
+
 3. Set search variable(s)
 4. Set geoid(s)
-5. Copy data
+
+5. Save data
+
 6. Percentize data
-"""
+7. Drop variable"""
         res = ""
         while res != "0":
             print(options)
@@ -46,6 +49,7 @@ class DataCommonsCLI:
                     self.df.to_csv("output.csv", index=False)
                     input("\nEnter to continue:")
                 case "6": self.percentize()
+                case "7": self.drop_rows()
 
     def search(self):
         if not self.search_vars:
@@ -181,11 +185,13 @@ class DataCommonsCLI:
 
         if by:
             for row in self.df.itertuples():
-                self.df.loc[row.Index, "variable_name"] = "Percent" + row.variable_name
+                self.df.loc[row.Index, "variable_name"] = "Percent " + row.variable_name
                 self.df.loc[row.Index, "value"] = (row.value / self.max) * 100
         else: input(f"Could not find variable {by}: ")
 
-        print(self.df.head())
+    def drop_rows(self):
+        target = input("\nEnter a target variable to drop: ")
+        self.df = self.df[self.df["variable"] != target]
 
     def _print_current_vars(self):
         print("\n--- Currently Searching Variables ---")
