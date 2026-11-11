@@ -27,10 +27,10 @@ class DataCommonsCLI:
 3. Set search variable(s)
 4. Set geoid(s)
 
-5. Save data
-
+5. Score data
 6. Percentize data
-7. Drop variable"""
+7. Drop variable
+8. Save data"""
         res = ""
         while res != "0":
             print(options)
@@ -44,12 +44,40 @@ class DataCommonsCLI:
                 case "2": self.display()
                 case "3": self.cols()
                 case "4": self.ids()
-                case "5": 
-                    print(self.df.to_string())
-                    self.df.to_csv("output.csv", index=False)
-                    input("\nEnter to continue:")
+                case "5": self.score()
                 case "6": self.percentize()
                 case "7": self.drop_rows()
+                case "8": self.save_data()
+
+    def score(self):
+        if self.df.empty:
+            input("\nDataFrame is empty. Run a search (Option 1) first. Press Enter to continue: ")
+            return
+
+        max = len(self.search_vars) * 100
+        scores = {}
+        
+        for row in self.df.itertuples():
+            if not row.entity_name in scores: scores[row.entity_name] = 0
+            scores[row.entity_name] += row.normal
+        print(scores)
+
+        for entity_name, total in scores.items():
+            new_row = {
+                "entity_name": entity_name,
+                "variable": "score",
+                "variable_name": "Total Score",
+                "value": total
+            }
+            self.df = pd.concat([self.df, pd.DataFrame([new_row])], ignore_index=False)
+            self.search_vars.append("score")
+
+        input("\nData scored successfully! Press Enter to continue: ")
+
+    def save_data(self):
+        print(self.df.to_string())
+        self.df.to_csv("output.csv", index=False)
+        input("\nEnter to continue:")
 
     def search(self):
         if not self.search_vars:
@@ -111,7 +139,7 @@ class DataCommonsCLI:
                         x=x, y=y, 
                         labels={x : x, y: y}, 
                         hover_name="entity_name",
-                        hover_data=["normal", "value", "date"], 
+                        hover_data=["normal", "value", "date", "score"],
                         facet_col=facet)
 
         try:
