@@ -309,6 +309,26 @@ class DataCommonsApp(App):
             with TabPane("Analysis", id="analysis"):
 
                 yield Static(
+                    "CSV IMPORT",
+                    classes="section-title"
+                )
+
+                yield Static(
+                    "Import a previously exported DataFrame."
+                )
+
+                yield Input(
+                    placeholder="CSV filename (e.g. output.csv)",
+                    id="import-path"
+                )
+
+                yield Button(
+                    "Import CSV",
+                    variant="primary",
+                    id="import"
+                )
+                
+                yield Static(
                     "Data Analysis",
                     classes="section-title"
                 )
@@ -329,25 +349,6 @@ class DataCommonsApp(App):
                     id="score"
                 )
 
-                yield Static(
-                    "PERCENTIZATION",
-                    classes="section-title"
-                )
-
-                yield Static(
-                    "Express all observations as percentages "
-                    "of a selected variable's maximum value."
-                )
-
-                yield Input(
-                    placeholder="Reference variable DCID",
-                    id="percent-variable"
-                )
-
-                yield Button(
-                    "Percentize Data",
-                    id="percentize"
-                )
 
                 yield Static(
                     "VARIABLE REMOVAL",
@@ -445,6 +446,25 @@ class DataCommonsApp(App):
                     "Generate Plot",
                     variant="success",
                     id="generate-plot"
+                )
+                yield Static(
+                    "PERCENTIZATION",
+                    classes="section-title"
+                )
+
+                yield Input(
+                    placeholder="Reference variable DCID",
+                    id="percent-reference"
+                )
+
+                yield Input(
+                    placeholder="Target variable DCID or 'all'",
+                    id="percent-target"
+                )
+
+                yield Button(
+                    "Percentize Data",
+                    id="percentize"
                 )
 
         yield Static(
@@ -677,20 +697,26 @@ class DataCommonsApp(App):
     # ========================================================
 
     def percentize_data(self):
-
-        variable = self.query_one(
-            "#percent-variable", Input
+        reference = self.query_one(
+            "#percent-reference", Input
         ).value.strip()
 
-        try:
+        target = self.query_one(
+            "#percent-target", Input
+        ).value.strip()
 
-            self.core.percentize(variable)
+        if not reference or not target:
+            self.set_status("Enter both variables.")
+            return
+
+        try:
+            self.core.percentize(reference, target)
 
             self.populate_table()
             self.refresh_overview()
 
             self.set_status(
-                f"Successfully percentized data using {variable}."
+                f"Percentized {target} by {reference}."
             )
 
         except Exception as e:
@@ -725,7 +751,7 @@ class DataCommonsApp(App):
             )
 
     # ========================================================
-    # EXPORT
+    # EXPORT / IMPORT
     # ========================================================
 
     def export_data(self):
@@ -749,6 +775,32 @@ class DataCommonsApp(App):
 
             self.set_status(
                 f"Export failed: {type(e).__name__}: {e}"
+            )
+
+    def import_csv(self):
+
+        filepath = self.query_one(
+            "#import-path", Input
+        ).value.strip()
+
+        if not filepath:
+            self.set_status("Please enter a CSV filename.")
+            return
+
+        try:
+            result = self.core.import_data(filepath)
+
+            self.populate_table()
+            self.refresh_overview()
+
+            self.set_status(
+                f"Imported {len(result)} observations from {filepath}."
+            )
+
+        except Exception as e:
+
+            self.set_status(
+                f"Import failed: {type(e).__name__}: {e}"
             )
 
     # ========================================================
@@ -897,6 +949,11 @@ class DataCommonsApp(App):
 
             case "export":
                 self.export_data()
+            case "import":
+                self.import_csv()
+
+            case "percentile":
+                self.percentileize_data()
 
             # Plot presets
 

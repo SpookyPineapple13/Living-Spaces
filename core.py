@@ -204,54 +204,76 @@ class DataCommonsCore:
     # PERCENTIZATION
     # ========================================================
 
-    def percentize(self, variable):
-
+    def percentize(self, reference_variable, target_variable="all"):
         """
-        Express every observation as a percentage
-        of the maximum value of the selected variable.
-
-        This preserves the behavior of the original CLI.
+        Express one or all variables as a percentage
+        of a reference variable for each entity.
         """
 
         if self.df.empty:
             raise ValueError("DataFrame is empty.")
 
-        if not variable:
-            raise ValueError("A reference variable is required.")
+        required = {"entity", "variable", "value"}
+
+        if not required.issubset(self.df.columns):
+            raise ValueError("Required DataFrame columns are missing.")
 
         reference = self.df[
-            self.df["variable"] == variable
-        ]
+            self.df["variable"] == reference_variable
+        ][["entity", "value"]].copy()
 
         if reference.empty:
             raise ValueError(
-                f"Could not find variable '{variable}'."
+                f"Reference variable '{reference_variable}' not found."
             )
 
-        reference_values = pd.to_numeric(
-            reference["value"],
-            errors="coerce"
+        reference = reference.rename(
+            columns={"value": "reference_value"}
         )
-
-        maximum = reference_values.max()
-
-        if pd.isna(maximum) or maximum == 0:
-            raise ValueError(
-                "Reference variable has an invalid or zero maximum."
-            )
 
         self.df = self.df.copy()
 
-        values = pd.to_numeric(
-            self.df["value"],
-            errors="coerce"
-        )
+        if target_variable.lower() == "all":
+            targets = self.df["variable"].dropna().unique()
+        else:
+            targets = [target_variable]
 
-        self.df["value"] = (values / maximum) * 100
+            if target_variable not in self.df["variable"].values:
+                raise ValueError(
+                    f"Target variable '{target_variable}' not found."
+                )
 
-        self.df["variable_name"] = (
-            "Percent " + self.df["variable_name"].astype(str)
-        )
+        for variable in targets:
+
+            if variable == reference_variable:
+                continue
+
+            mask = self.df["variable"] == variable
+
+            # Match each observation to its entity's reference value.
+            target_data = self.df.loc[mask, ["entity", "value"]].copy()
+
+            merged = target_data.merge(
+                reference,
+                on="entity",
+                how="left"
+            )
+
+            denominators = pd.to_numeric(
+                merged["reference_value"],
+                errors="coerce"
+            )
+
+            numerators = pd.to_numeric(
+                merged["value"],
+                errors="coerce"
+            )
+
+            # Avoid division by zero or missing reference values.
+            result = (numerators / denominators) * 100
+            result = result.where(denominators != 0)
+
+            self.df.loc[mask, "value"] = result.to_numpy()
 
         return self.df
 
@@ -357,6 +379,36 @@ class DataCommonsCore:
         )
 
         return os.path.abspath(filepath)
+
+    def import_data(self, filepath):
+        if not filepath:
+            raise ValueError("A filepath is required.")
+
+        df = pd.read_csv(filepath)
+
+        if df.empty:
+            raise ValueError("The CSV file is empty.")
+
+        required = {"variable", "value"}
+
+        missing = required - set(df.columns)
+
+        if missing:
+            raise ValueError(
+                f"CSV is missing required columns: {', '.join(missing)}"
+            )
+
+        self.df = df.copy()
+
+        # Reconstruct the variable list from the imported data.
+        self.search_vars = (
+            self.df["variable"]
+            .dropna()
+            .unique()
+            .tolist()
+        )
+
+        return self.df
 
     # ========================================================
     # UTILITIES
