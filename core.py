@@ -131,11 +131,12 @@ class DataCommonsCore:
     # SCORING
     # ========================================================
 
+    
     def score(self):
 
         """
-        Aggregate normalized variable values
-        into a total score for each entity.
+        Aggregate normalized variable values into a total score
+        for each entity, then normalize those total scores to 0-100.
         """
 
         if self.df.empty:
@@ -152,12 +153,27 @@ class DataCommonsCore:
         if source.empty:
             raise ValueError("No source data available for scoring.")
 
+        # Calculate raw aggregate scores.
         scores = (
             source.groupby("entity_name")["normal"]
             .sum(min_count=1)
         )
 
-        # Remove any old score rows before generating new ones.
+        if scores.empty:
+            raise ValueError("No valid scores could be calculated.")
+
+        # Normalize aggregate scores independently.
+        minimum = scores.min()
+        maximum = scores.max()
+
+        if maximum == minimum:
+            normalized_scores = scores * 0
+        else:
+            normalized_scores = (
+                (scores - minimum) / (maximum - minimum)
+            ) * 100
+
+        # Remove old score rows.
         self.df = self.df[
             self.df["variable"] != "score"
         ].copy()
@@ -171,19 +187,13 @@ class DataCommonsCore:
                 "variable": "score",
                 "variable_name": "Total Score",
                 "value": total,
-                "normal": total,
+                "normal": normalized_scores[entity_name]
             })
 
         self.df = pd.concat(
             [self.df, pd.DataFrame(new_rows)],
             ignore_index=True
         )
-
-        self.df = self.df.sort_values(
-            by="entity",
-            ignore_index=True,
-            na_position="last"
-        ) if "entity" in self.df.columns else self.df
 
         if "score" not in self.search_vars:
             self.search_vars.append("score")
