@@ -273,9 +273,9 @@ class DataCommonsCore:
             result = (numerators / denominators) * 100
             result = result.where(denominators != 0)
 
-            self.df["variable"] = "Percent_" + self.df["variable"]
-            self.df["variable_name"] = "Percent_" + self.df["variable"]
             self.df.loc[mask, "value"] = result.to_numpy()
+            self.df.loc[mask, "variable"] = "Percent_" + self.df.loc[mask, "variable"]
+            self.df.loc[mask, "variable_name"] = "Percent " + self.df.loc[mask, "variable_name"]
 
         return self.df
 
